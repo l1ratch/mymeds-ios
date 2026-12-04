@@ -1,7 +1,10 @@
 import SwiftUI
 
+/// Кольцо прогресса: тонкий трек, акцентная дуга, крупное число с подписью.
+/// Текст — семантические `.primary`/`.secondary`, поэтому кольцо читается и в
+/// светлой, и в тёмной теме.
 public struct GlassProgressRing: View {
-    public var progress: Double // 0.0 ... 1.0
+    public var progress: Double   // 0.0 ... 1.0
     public var size: CGFloat
     public var strokeWidth: CGFloat
     public var accentColors: [Color]
@@ -10,8 +13,8 @@ public struct GlassProgressRing: View {
     public init(
         progress: Double,
         size: CGFloat = 84,
-        strokeWidth: CGFloat = 8,
-        accentColors: [Color] = [Palette.primary, Color.blue, Palette.secondary],
+        strokeWidth: CGFloat = 9,
+        accentColors: [Color] = [Palette.primary, Color.blue],
         caption: String = "готовность"
     ) {
         self.progress = max(0.0, min(1.0, progress))
@@ -22,54 +25,33 @@ public struct GlassProgressRing: View {
     }
 
     public var body: some View {
+        let colors = accentColors.isEmpty ? [Palette.primary] : accentColors + [accentColors[0]]
         ZStack {
-            // Трек: тонкий, читаемый и на светлом, и на тёмном фоне
             Circle()
-                .stroke(
-                    Color.primary.opacity(0.12),
-                    style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
-                )
+                .stroke(Color.primary.opacity(0.10),
+                        style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round))
 
-            // Мягкое свечение прогресса (единственная «украшательная» часть)
             Circle()
-                .trim(from: 0.0, to: CGFloat(progress))
+                .trim(from: 0, to: max(0.002, progress))
                 .stroke(
-                    LinearGradient(
-                        colors: accentColors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    style: StrokeStyle(lineWidth: strokeWidth + 2, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-                .blur(radius: 4)
-                .opacity(0.45)
-
-            // Основной штрих прогресса
-            Circle()
-                .trim(from: 0.0, to: CGFloat(progress))
-                .stroke(
-                    LinearGradient(
-                        colors: accentColors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
+                    AngularGradient(colors: colors, center: .center, angle: .degrees(-90)),
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
                 .animation(Motion.progress, value: progress)
 
-            // Центр: цвет — системный primary, а не белый (на светлой теме белый невидим)
-            VStack(spacing: 0) {
-                Text("\(Int(progress * 100))%")
-                    .font(.system(size: size * 0.26, weight: .bold, design: .rounded))
+            VStack(spacing: 1) {
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.system(size: size * 0.27, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(.primary)
-
                 Text(caption)
-                    .font(.system(size: size * 0.11, weight: .medium))
+                    .font(.system(size: max(9, size * 0.105), weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(caption): \(Int((progress * 100).rounded())) процентов")
     }
 }

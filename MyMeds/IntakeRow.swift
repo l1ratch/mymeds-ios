@@ -2,9 +2,9 @@ import SwiftUI
 import MyMedsCore
 import DesignSystem
 
-/// Строка приёма = один Entry (§5). Один компонент на траекторию календаря и
-/// лист дня (§12). Нативная строка: иконка статуса, название, доза; круглые
-/// кнопки «принял/пропустил»; тап по строке — детали и правка дозы («изменить»).
+/// Строка приёма = один Entry (§5). Один компонент на «Сегодня», траекторию и
+/// лист дня (§12). Иерархия: статус-иконка → название (semibold) → доза/блок
+/// (footnote, secondary); справа две кнопки отметки с тач-таргетом 44pt.
 struct IntakeRow: View {
     let item: DataStore.DayItem
     var onDetail: () -> Void
@@ -15,22 +15,23 @@ struct IntakeRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: statusIcon)
-                .font(.system(size: 22, weight: .medium))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(item.status.color)
-                .frame(width: 34, height: 34)
-                .background(
-                    Circle().fill(item.status.color.opacity(item.intake?.status == nil ? 0.10 : 0.16))
-                )
-            VStack(alignment: .leading, spacing: 2) {
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(item.status.color.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.medication.name)
-                    .font(.body.weight(.medium))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text("\(doseText(item.plannedDose, unit: item.medication.unit)) · \(item.plan.name), день \(item.entry.day)")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+
             Spacer(minLength: 8)
-            HStack(spacing: 8) {
+
+            HStack(spacing: 2) {
                 markButton(status: .taken, icon: "checkmark", tint: .green)
                 markButton(status: .skipped, icon: "xmark", tint: .orange)
             }
@@ -64,11 +65,13 @@ struct IntakeRow: View {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(selected ? Color.white : tint)
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
                 .background(Circle().fill(selected ? tint : tint.opacity(0.12)))
-                .frame(width: 44, height: 44)          // тач-таргет ≥44pt (pro-rules)
+                .frame(width: 44, height: 44)     // тач-таргет ≥44pt (HIG)
+                .contentShape(Circle())
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityLabel(status == .taken ? "Принял" : "Пропустил")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

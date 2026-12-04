@@ -4,8 +4,12 @@ import SwiftUI
 // Форма скругления одна на приложение: квадраты со скруглением, без капсул —
 // капсулы хороши для чипов-переключателей, но не для карточек и бейджей.
 public enum Radius {
-    public static let card: CGFloat = 18
+    /// Карточка контента.
+    public static let card: CGFloat = 14
+    /// Ячейка сетки.
     public static let cell: CGFloat = 10
+    /// Бейдж/чип.
     public static let chip: CGFloat = 8
+    /// Поле ввода.
     public static let field: CGFloat = 10
 }

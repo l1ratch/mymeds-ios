@@ -1,29 +1,36 @@
 import SwiftUI
 
-// MARK: - Liquid Glass (нативный, iOS 26)
-// glassEffect — системный материал; но форма задаётся ЯВНО: дефолтная форма
-// системы — капсула, от неё карточки превращаются в блобы. Наша форма —
-// скруглённый прямоугольник с радиусом из токенов Radius.
-public struct LiquidGlassModifier: ViewModifier {
+/// Поверхность поля ввода и ячеек: плоская системная плашка.
+///
+/// Имя `liquidGlass` сохранено ради существующих вызовов, но стекло здесь
+/// больше не используется: по гайдам Liquid Glass материал — для контролов и
+/// навигации, а поля и ячейки контента должны быть нейтральными поверхностями.
+public struct FieldSurfaceModifier: ViewModifier {
     public var cornerRadius: CGFloat
     public var tintColor: Color?
 
-    public init(cornerRadius: CGFloat = Radius.card, tintColor: Color? = nil) {
+    public init(cornerRadius: CGFloat = Radius.field, tintColor: Color? = nil) {
         self.cornerRadius = cornerRadius
         self.tintColor = tintColor
     }
 
     public func body(content: Content) -> some View {
-        content.glassEffect(
-            tintColor.map { Glass.regular.tint($0) } ?? .regular,
-            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        )
+        content
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(Palette.field)
+                    if let tintColor {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(tintColor.opacity(0.10))
+                    }
+                }
+            }
     }
 }
 
-// MARK: - View Extension for Liquid Glass
 public extension View {
-    func liquidGlass(cornerRadius: CGFloat = Radius.card, tint: Color? = nil) -> some View {
-        self.modifier(LiquidGlassModifier(cornerRadius: cornerRadius, tintColor: tint))
+    func liquidGlass(cornerRadius: CGFloat = Radius.field, tint: Color? = nil) -> some View {
+        modifier(FieldSurfaceModifier(cornerRadius: cornerRadius, tintColor: tint))
     }
 }
