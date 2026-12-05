@@ -3,6 +3,7 @@ import MyMedsCore
 import DesignSystem
 
 /// Детали дня: статус, плановая/фактическая доза, правка дозы, отметка и сброс.
+/// Нативные секции списка — как в системных приложениях.
 struct DayDetailSheet: View {
     let item: DataStore.DayItem
 
@@ -21,17 +22,100 @@ struct DayDetailSheet: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppBackground()
-                ScrollView {
-                    VStack(spacing: 16) {
-                        headerCard
-                        doseCard
-                        actionsCard
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        Text(item.medication.name)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        GlassBadge(label: status.label, icon: status.icon, color: status.color)
                     }
-                    .padding(16)
+                    .padding(.vertical, 2)
+
+                    LabeledContent("Блок") {
+                        Text("\(item.plan.name) · день \(item.entry.day) из \(item.plan.durationDays)")
+                            .multilineTextAlignment(.trailing)
+                    }
+                    if let form = item.medication.form {
+                        LabeledContent("Форма", value: form)
+                    }
+                    if let rule = item.medication.intakeRule {
+                        LabeledContent("Приём", value: rule)
+                    }
+                    if let takenAt = currentIntake?.takenAt {
+                        LabeledContent("Отмечено") {
+                            Text(takenAt, style: .time)
+                        }
+                    }
+                }
+
+                Section {
+                    LabeledContent("По плану",
+                                   value: doseText(item.entry.dose, unit: item.medication.unit))
+                    if let override = currentIntake?.doseOverride {
+                        LabeledContent("Своя доза",
+                                       value: doseText(override, unit: item.medication.unit))
+                    }
+                    if let actual = currentIntake?.actualDose {
+                        LabeledContent("Фактически",
+                                       value: doseText(actual, unit: item.medication.unit))
+                    }
+                    HStack(spacing: 10) {
+                        TextField("Доза", text: $doseInput)
+                            .keyboardType(.decimalPad)
+                            .textFieldStyle(.roundedBorder)
+                        Text(item.medication.unit.title)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Button("Сохранить") { saveDose() }
+                            .buttonStyle(.glass)
+                            .tint(item.medication.accent)
+                    }
+                    Button("Вернуть плановую дозу", systemImage: "arrow.uturn.backward") {
+                        doseInput = formatDose(item.entry.dose)
+                        saveDose(clear: true)
+                    }
+                } header: {
+                    Text("Доза")
+                } footer: {
+                    Text(status == .taken || status == .skipped
+                         ? "Отметка есть — правка изменит фактическую дозу."
+                         : "Отметки нет — правка изменит плановую дозу дня.")
+                }
+
+                Section {
+                    Button {
+                        mark(.taken)
+                    } label: {
+                        Label("Принял", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                    .disabled(currentIntake?.status == .taken)
+
+                    Button {
+                        mark(.skipped)
+                    } label: {
+                        Label("Пропустил", systemImage: "xmark.circle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .disabled(currentIntake?.status == .skipped)
+
+                    if currentIntake?.status != nil {
+                        Button(role: .destructive) {
+                            do {
+                                try store.resetMark(planId: item.entry.planId, day: item.entry.day)
+                                HapticManager.shared.notifyWarning()
+                            } catch {
+                                errorText = error.localizedDescription
+                            }
+                        } label: {
+                            Label("Сбросить отметку", systemImage: "arrow.counterclockwise")
+                        }
+                    }
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle(item.entry.on.humanText)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -45,139 +129,11 @@ struct DayDetailSheet: View {
             } message: {
                 Text(errorText ?? "")
             }
+            .animation(Motion.statusChange, value: status)
         }
         .onAppear {
             doseInput = formatDose(currentIntake?.actualDose ?? item.plannedDose)
         }
-    }
-
-    private var headerCard: some View {
-        GlassCard(tint: item.medication.accent.opacity(0.25)) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(item.medication.name)
-                        .font(.system(.title3, design: .rounded).weight(.bold))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    GlassBadge(label: status.label, icon: status.icon, color: status.color)
-                }
-                Text("\(item.plan.name) · день \(item.entry.day) из \(item.plan.durationDays)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if let form = item.medication.form {
-                    Text(form).font(.caption).foregroundStyle(.secondary)
-                }
-                if let rule = item.medication.intakeRule {
-                    Label(rule, systemImage: "fork.knife")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let takenAt = currentIntake?.takenAt {
-                    Label {
-                        Text("отмечено в ") + Text(takenAt, style: .time)
-                    } icon: {
-                        Image(systemName: "clock")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private var doseCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Доза")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    Text("план: \(doseText(item.entry.dose, unit: item.medication.unit))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let override = currentIntake?.doseOverride {
-                        Text("вручную: \(doseText(override, unit: item.medication.unit))")
-                            .font(.caption)
-                            .foregroundStyle(item.medication.accent)
-                    }
-                    if let actual = currentIntake?.actualDose {
-                        Text("факт: \(doseText(actual, unit: item.medication.unit))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                HStack(spacing: 10) {
-                    TextField("доза", text: $doseInput)
-                        .keyboardType(.decimalPad)
-                        .font(.system(.body, design: .rounded))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .liquidGlass(cornerRadius: 12)
-                    Text(item.medication.unit.title)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Button("Сохранить") { saveDose() }
-                        .buttonStyle(.glass).tint(item.medication.accent)
-                    Button {
-                        doseInput = formatDose(item.entry.dose)
-                        saveDose(clear: true)
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .padding(10)
-                    }
-                    .buttonStyle(.glass)
-                }
-                Text(status == .taken || status == .skipped
-                     ? "Отметка есть — правка изменит фактическую дозу"
-                     : "Отметки нет — правка изменит плановую дозу дня")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var actionsCard: some View {
-        HStack(spacing: 12) {
-            Button {
-                mark(.taken)
-            } label: {
-                Label("Принял", systemImage: "checkmark.circle.fill")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.green)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.glassProminent).tint(.green)
-
-            Button {
-                mark(.skipped)
-            } label: {
-                Label("Пропустил", systemImage: "xmark.circle.fill")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.glass).tint(.orange)
-
-            if currentIntake?.status != nil {
-                Button {
-                    do {
-                        try store.resetMark(planId: item.entry.planId, day: item.entry.day)
-                        HapticManager.shared.notifyWarning()
-                    } catch {
-                        errorText = error.localizedDescription
-                    }
-                } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(14)
-                }
-                .buttonStyle(.glass)
-            }
-        }
-        .animation(Motion.statusChange, value: status)
     }
 
     private func mark(_ status: Intake.Status) {

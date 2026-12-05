@@ -41,7 +41,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Лекарства и блоки") {
+                Section {
                     ForEach(store.data.medications) { med in
                         NavigationLink {
                             MedicationDetailView(medication: med)
@@ -73,8 +73,12 @@ struct SettingsView: View {
                     } label: {
                         Label("Новый блок", systemImage: "plus.circle")
                     }
+                } header: {
+                    Text("Лекарства и блоки")
+                } footer: {
+                    Text("Блок — курс с дозами по дням. Лекарство хранит единицу дозы, цель курса и окно напоминаний.")
                 }
-                Section("Уведомления") {
+                Section {
                     LabeledContent("Запланировано") {
                         Text("\(notificationPlan.total) из \(NotificationPlanner.systemLimit)")
                     }
@@ -95,17 +99,22 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                     }
+                } header: {
+                    Text("Уведомления")
+                } footer: {
+                    Text("iOS разрешает не больше \(NotificationPlanner.systemLimit) напоминаний на приложение. Горизонт — на сколько дней вперёд их планировать.")
                 }
-                Section("Синхронизация") {
+                Section {
                     LabeledContent("Статус") {
                         Text(store.sync.isAvailable ? "подключена" : "не подключена")
                             .foregroundStyle(.secondary)
                     }
-                    Text("Модуль зарезервирован на будущее: данные живут на устройстве, сервер подключим без смены схемы хранения.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Синхронизация")
+                } footer: {
+                    Text("Заготовка на будущее: сейчас данные живут только на устройстве, сервер подключим без смены схемы хранения.")
                 }
-                Section("Данные") {
+                Section {
                     Button {
                         exportBackup()
                     } label: {
@@ -119,6 +128,10 @@ struct SettingsView: View {
                     LabeledContent("Лекарств") { Text("\(store.data.medications.count)") }
                     LabeledContent("Планов") { Text("\(store.data.plans.count)") }
                     LabeledContent("Отметок") { Text("\(store.data.intakes.count)") }
+                } header: {
+                    Text("Данные")
+                } footer: {
+                    Text("Экспорт создаёт файл mymeds-backup/1 — полную копию для переноса на другое устройство или восстановления.")
                 }
                 Section("Приложение") {
                     LabeledContent("Версия") { Text(AppVersion.versionName) }
