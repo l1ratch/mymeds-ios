@@ -2,7 +2,7 @@ import SwiftUI
 import MyMedsCore
 import DesignSystem
 
-/// План (§12): дневная сетка, отметки, правка дозы дня (через DayDetailSheet).
+/// План (§12): дневная сетка с отметками; тап по дню — детали и правка дозы.
 struct PlanGridView: View {
     let plan: Plan
     @Environment(DataStore.self) private var store
@@ -20,18 +20,17 @@ struct PlanGridView: View {
                     headerCard
                     if plan.startDate == nil {
                         Text("План не начат — дата старта появится при активации")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .padding(.top, 30)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 24)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 6) {
-                            ForEach(1...plan.durationDays, id: \.self) { day in
-                                dayCell(day)
-                            }
-                        }
+                        grid
+                        legend
                     }
                 }
                 .padding(16)
+                .padding(.bottom, 56)
             }
         }
         .navigationTitle(plan.name)
@@ -49,22 +48,38 @@ struct PlanGridView: View {
         let stats = Stats.planStats(plan: plan, data: store.data)
         let state = PlanStatus.state(of: plan, on: .today())
         let unit = medication?.unit ?? .mg
-        return GlassCard(tint: medication?.accent.opacity(0.18)) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
+        return GlassCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    if let med = medication {
+                        Circle().fill(med.accent).frame(width: 10, height: 10)
+                    }
                     Text(plan.name)
-                        .font(.system(.headline, design: .rounded))
+                        .font(.headline)
                         .foregroundStyle(.primary)
-                    Spacer()
+                    Spacer(minLength: 8)
                     GlassBadge(label: state.label, icon: state.icon, color: state.color)
                 }
                 if let start = plan.startDate, let last = PlanStatus.lastDay(of: plan) {
                     Text("\(start.description) – \(last.description)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
                 if let stopped = plan.stoppedAt {
                     Text("остановлен \(stopped.description)")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+                ProgressView(value: stats.progress)
+                    .tint(medication?.accent ?? Palette.primary)
+                HStack {
+                    Text("день \(stats.elapsedDays) из \(plan.durationDays)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(doseText(stats.cumulativeDose, unit: unit))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 8) {
                     GlassBadge(label: "\(stats.taken) принято", icon: "checkmark", color: .green)
@@ -72,15 +87,16 @@ struct PlanGridView: View {
                     GlassBadge(label: "\(stats.missed) без отметки", icon: "exclamationmark", color: .red)
                     Spacer(minLength: 0)
                 }
-                HStack {
-                    Text("прогресс \(stats.elapsedDays)/\(plan.durationDays)")
-                    Spacer()
-                    Text(doseText(stats.cumulativeDose, unit: unit))
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var grid: some View {
+        LazyVGrid(columns: columns, spacing: 6) {
+            ForEach(1...plan.durationDays, id: \.self) { day in
+                dayCell(day)
+            }
         }
     }
 
@@ -88,33 +104,53 @@ struct PlanGridView: View {
         let slot = plan.schedule[day]
         let item = store.item(planId: plan.id, day: day)
         let hasDose = (slot?.dose ?? 0) > 0
+        let tint = item?.status.color
         return Button {
             if let item { detailItem = item }
         } label: {
             VStack(spacing: 3) {
                 Text("\(day)")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 if hasDose {
                     Circle()
-                        .fill(item?.status.color ?? Color.gray.opacity(0.5))
-                        .frame(width: 9, height: 9)
+                        .fill(tint ?? Color.secondary.opacity(0.4))
+                        .frame(width: 8, height: 8)
                     Text(shortDose(item?.plannedDose ?? slot?.dose ?? 0))
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.primary)
                 } else {
                     Text("—")
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                     Spacer().frame(height: 6)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .liquidGlass(cornerRadius: 10,
-                         tint: hasDose ? item?.status.color.opacity(0.12) : nil)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .liquidGlass(cornerRadius: Radius.cell,
+                         tint: hasDose ? tint?.opacity(0.14) : nil)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .disabled(item == nil)
+    }
+
+    private var legend: some View {
+        HStack(spacing: 12) {
+            legendItem(.green, "принято")
+            legendItem(.orange, "пропущено")
+            legendItem(.red, "без отметки")
+            legendItem(.secondary.opacity(0.4), "ожидает")
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(.secondary)
+    }
+
+    private func legendItem(_ color: Color, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label)
+        }
     }
 
     private func shortDose(_ value: Double) -> String {
